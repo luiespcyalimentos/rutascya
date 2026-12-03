@@ -1,0 +1,1517 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CY Alimentos - Visor de Rutas y Facturas</title>
+  <link rel="icon" type="image/png" href="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQzEs5LqNt5_i891OEviqoNrjh39RIeB1vqIrjrO5mXyojdT8c10UdAALF2&s=10">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cyblue: '#006ECA',
+            cyblueDark: '#005299',
+            cyred: '#E20613',
+            cyredDark: '#B8040F'
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-900 min-h-screen font-sans">
+
+  <!-- ENCABEZADO -->
+  <header class="bg-cyblue text-white shadow-md border-b-4 border-cyred sticky top-0 z-40">
+    <div class="max-w-[1440px] mx-auto px-4 py-2 flex flex-col sm:flex-row justify-between items-center gap-2">
+      <div class="flex items-center gap-3">
+        <!-- LOGO CY ALIMENTOS ORIGINAL -->
+        <div class="bg-white rounded-lg shadow-sm border border-white/30 px-1.5 h-12 sm:h-14 flex items-center justify-center overflow-hidden shrink-0">
+          <img
+            src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQzEs5LqNt5_i891OEviqoNrjh39RIeB1vqIrjrO5mXyojdT8c10UdAALF2&s=10"
+            alt="CY Alimentos"
+            referrerpolicy="no-referrer"
+            class="w-[88px] h-[88px] sm:w-[100px] sm:h-[100px] translate-y-[3px] object-contain select-none"
+            onerror="this.style.display='none'; document.getElementById('logoFallback').classList.remove('hidden');"
+          >
+          <span id="logoFallback" class="hidden bg-cyred text-white font-black px-2.5 py-1 rounded text-xs tracking-wider">
+            CY ALIMENTOS
+          </span>
+        </div>
+        <div>
+          <h1 class="text-base font-bold leading-tight tracking-tight">Centro de Control Logístico</h1>
+          <span class="text-[11px] text-blue-100">Visor de Rutas, Facturación y Evidencias en Campo</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <span id="labelStatus" class="text-[11px] text-blue-100 font-medium">Iniciando...</span>
+        <button onclick="cargarDatos()" class="bg-white/20 hover:bg-white/30 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition flex items-center gap-1.5 shadow-sm">
+          <span id="spinnerIcon" class="hidden animate-spin">⏳</span>
+          <span>🔄 Actualizar</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- BANNER DE ALERTA O ERROR -->
+  <div id="bannerAlerta" class="hidden max-w-[1440px] mx-auto mt-3 px-4">
+    <div id="bannerAlertaContenido" class="bg-red-50 border border-red-200 text-red-700 px-4 py-2.5 rounded-lg text-xs font-semibold"></div>
+  </div>
+
+  <main class="max-w-[1440px] mx-auto p-3 md:p-5 space-y-4">
+
+    <!-- PESTAÑAS -->
+    <div class="flex border-b border-slate-300 gap-2">
+      <button id="btnTabRutas" onclick="cambiarPestana('rutas')" class="px-5 py-2.5 font-bold text-xs rounded-t-lg transition bg-cyblue text-white shadow-sm flex items-center gap-2">
+        <span>🚚</span> Historial de Rutas
+      </button>
+      <button id="btnTabFacturas" onclick="cambiarPestana('facturas')" class="px-5 py-2.5 font-bold text-xs rounded-t-lg transition bg-white text-slate-600 hover:bg-slate-200 border border-slate-300 border-b-0 flex items-center gap-2">
+        <span>📄</span> Control de Facturas
+      </button>
+    </div>
+
+    <!-- ================= VISTA 1: HISTORIAL DE RUTAS ================= -->
+    <div id="seccionRutas" class="space-y-4">
+
+      <!-- KPIs RUTAS -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 text-center border-t-4 border-cyblue">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Viajes</div>
+          <div id="kpiViajes" class="text-xl font-black text-slate-800 mt-0.5">0</div>
+        </div>
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 text-center border-t-4 border-cyblue">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Facturas</div>
+          <div id="kpiFacturas" class="text-xl font-black text-slate-800 mt-0.5">0</div>
+        </div>
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 text-center border-t-4 border-emerald-500">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Avance Entregas</div>
+          <div id="kpiAvanceGlobal" class="text-xl font-black text-emerald-600 mt-0.5">0%</div>
+          <div id="kpiAvanceSub" class="text-[10px] text-slate-400 font-medium">0 / 0</div>
+        </div>
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 text-center border-t-4 border-cyblue">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Clientes Únicos</div>
+          <div id="kpiClientes" class="text-xl font-black text-slate-800 mt-0.5">0</div>
+        </div>
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 text-center border-t-4 border-cyblue">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Kilos Totales</div>
+          <div id="kpiKilos" class="text-base font-black text-cyblue mt-1">0.00 kg</div>
+        </div>
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 text-center border-t-4 border-cyblue">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Bultos / Cajas</div>
+          <div id="kpiBultos" class="text-xl font-black text-slate-800 mt-0.5">0</div>
+        </div>
+        <div class="bg-cyred text-white p-3 rounded-xl shadow-sm text-center col-span-2 sm:col-span-1">
+          <div class="text-[10px] font-bold uppercase text-red-100">Facturación</div>
+          <div id="kpiImporte" class="text-base font-black mt-1">$0.00</div>
+        </div>
+      </div>
+
+      <!-- PANEL DE FILTROS RUTAS -->
+      <div class="bg-white p-3.5 rounded-xl shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold uppercase text-cyblue">🔍 Filtros de Rutas</span>
+            <span id="badgeFiltrosRutas" class="hidden bg-blue-100 text-cyblue text-[10px] font-bold px-2 py-0.5 rounded-full">Filtrado Activo</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs">
+            <span class="text-slate-400 font-semibold mr-1">Rápido:</span>
+            <button onclick="setFechaRango('rutas', 'hoy')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-medium">Hoy</button>
+            <button onclick="setFechaRango('rutas', 'semana')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-medium">Semana</button>
+            <button onclick="setFechaRango('rutas', 'mes')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-medium">Mes</button>
+            <button onclick="limpiarFiltrosRutas()" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-cyred rounded text-[11px] font-bold">Limpiar</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2 text-xs">
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Fecha Desde</label>
+            <input type="date" id="filtroFechaDesde" onchange="aplicarFiltrosRutas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:border-cyblue focus:outline-none">
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Fecha Hasta</label>
+            <input type="date" id="filtroFechaHasta" onchange="aplicarFiltrosRutas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:border-cyblue focus:outline-none">
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Unidad</label>
+            <select id="filtroUnidad" onchange="aplicarFiltrosRutas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-medium bg-white focus:border-cyblue focus:outline-none">
+              <option value="TODAS">-- TODAS --</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Chofer</label>
+            <select id="filtroChofer" onchange="aplicarFiltrosRutas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-medium bg-white focus:border-cyblue focus:outline-none">
+              <option value="TODOS">-- TODOS --</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Turno</label>
+            <select id="filtroTurno" onchange="aplicarFiltrosRutas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-medium bg-white focus:border-cyblue focus:outline-none">
+              <option value="TODOS">-- TODOS --</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Avance Ruta</label>
+            <select id="filtroAvanceRuta" onchange="aplicarFiltrosRutas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-medium bg-white focus:border-cyblue focus:outline-none">
+              <option value="TODOS">-- TODOS --</option>
+              <option value="COMPLETADA">✅ Completadas (100%)</option>
+              <option value="EN_PROGRESO">🚚 En Progreso</option>
+              <option value="CON_INCIDENCIA">⚠️ Con Incidencias</option>
+              <option value="SIN_REGISTRO">⏳ Sin Registros App</option>
+            </select>
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="font-bold text-slate-600 block mb-1">Buscar Folio / Cliente</label>
+            <input type="text" id="filtroCliente" onkeyup="aplicarFiltrosRutas()" placeholder="Folio, cliente, factura..." class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:border-cyblue focus:outline-none">
+          </div>
+        </div>
+      </div>
+
+      <!-- TABLA RUTAS -->
+      <div class="bg-white p-3.5 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-2.5">
+          <h2 class="text-xs font-bold uppercase text-slate-700">Listado de Viajes Registrados (<span id="contadorResultadosRutas">0</span>)</h2>
+          <div class="flex items-center gap-2 text-xs">
+            <label for="ordenFechaRutas" class="text-[11px] font-bold text-slate-500">📅 Orden:</label>
+            <select id="ordenFechaRutas" onchange="aplicarFiltrosRutas()" class="border border-slate-300 rounded-lg px-2.5 py-1 text-[11px] font-bold text-slate-700 bg-slate-50 hover:bg-white focus:border-cyblue focus:outline-none cursor-pointer">
+              <option value="desc" selected>⬇️ Más nuevo a más viejo</option>
+              <option value="asc">⬆️ Más viejo a más nuevo</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-[540px] border border-slate-200 rounded-lg">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-700 uppercase font-bold sticky top-0 border-b z-10 text-[11px]">
+              <tr>
+                <th class="p-2.5">Folio / Fecha</th>
+                <th class="p-2.5">Unidad / Personal</th>
+                <th class="p-2.5 text-center">Fact. / Cli.</th>
+                <th class="p-2.5 text-right">Kilos / Bultos</th>
+                <th class="p-2.5 text-right">Importe</th>
+                <th class="p-2.5 min-w-[200px]">Avance en Campo (App Choferes)</th>
+                <th class="p-2.5 text-center">Última Act.</th>
+                <th class="p-2.5 text-center">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyRutasVisor" class="divide-y divide-slate-200">
+              <tr><td colspan="8" class="p-6 text-center text-slate-400">Cargando datos...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= VISTA 2: CONTROL DE FACTURAS ================= -->
+    <div id="seccionFacturas" class="space-y-4 hidden">
+
+      <!-- KPIs FACTURAS -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 text-center border-t-4 border-cyblue">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Facturas</div>
+          <div id="kpiFacturasCount" class="text-xl font-black text-slate-800 mt-0.5">0</div>
+        </div>
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 text-center border-t-4 border-emerald-500">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Entregadas</div>
+          <div id="kpiFacturasEntregadas" class="text-xl font-black text-emerald-600 mt-0.5">0</div>
+          <div id="kpiFacturasEntregadasPct" class="text-[10px] text-slate-400 font-semibold">0%</div>
+        </div>
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 text-center border-t-4 border-amber-500">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Incid. / Pend.</div>
+          <div class="flex items-center justify-center gap-2 mt-1">
+            <span id="kpiFacturasIncidencias" class="text-sm font-black text-rose-600" title="Devoluciones, Rechazos o Cerrados">0 inc.</span>
+            <span class="text-slate-300">|</span>
+            <span id="kpiFacturasPendientes" class="text-sm font-black text-slate-500" title="Sin registro aún">0 pend.</span>
+          </div>
+        </div>
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 text-center border-t-4 border-cyblue">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Kilos Totales</div>
+          <div id="kpiFacturasKilos" class="text-base font-black text-cyblue mt-1">0.00 kg</div>
+        </div>
+        <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 text-center border-t-4 border-cyblue">
+          <div class="text-[10px] font-bold uppercase text-slate-500">Bultos / Cajas</div>
+          <div id="kpiFacturasBultos" class="text-xl font-black text-slate-800 mt-0.5">0</div>
+        </div>
+        <div class="bg-cyred text-white p-3 rounded-xl shadow-sm text-center">
+          <div class="text-[10px] font-bold uppercase text-red-100">Importe Acumulado</div>
+          <div id="kpiFacturasImporte" class="text-base font-black mt-1">$0.00</div>
+        </div>
+      </div>
+
+      <!-- PANEL DE FILTROS FACTURAS -->
+      <div class="bg-white p-3.5 rounded-xl shadow-sm border border-slate-200 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold uppercase text-cyblue">🔍 Filtros de Facturas</span>
+            <span id="badgeFiltrosFacturas" class="hidden bg-blue-100 text-cyblue text-[10px] font-bold px-2 py-0.5 rounded-full">Filtrado Activo</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs">
+            <span class="text-slate-400 font-semibold mr-1">Rápido:</span>
+            <button onclick="setFechaRango('facturas', 'hoy')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-medium">Hoy</button>
+            <button onclick="setFechaRango('facturas', 'semana')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-medium">Semana</button>
+            <button onclick="setFechaRango('facturas', 'mes')" class="px-2 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-[11px] font-medium">Mes</button>
+            <button onclick="limpiarFiltrosFacturas()" class="px-2.5 py-1 bg-rose-50 hover:bg-rose-100 text-cyred rounded text-[11px] font-bold">Limpiar</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-2 text-xs">
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Fecha Desde</label>
+            <input type="date" id="filtroFactFechaDesde" onchange="aplicarFiltrosFacturas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:border-cyblue focus:outline-none">
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Fecha Hasta</label>
+            <input type="date" id="filtroFactFechaHasta" onchange="aplicarFiltrosFacturas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 focus:border-cyblue focus:outline-none">
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Unidad</label>
+            <select id="filtroFactUnidad" onchange="aplicarFiltrosFacturas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-medium bg-white focus:border-cyblue focus:outline-none">
+              <option value="TODAS">-- TODAS --</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Chofer</label>
+            <select id="filtroFactChofer" onchange="aplicarFiltrosFacturas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-medium bg-white focus:border-cyblue focus:outline-none">
+              <option value="TODOS">-- TODOS --</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Zona</label>
+            <select id="filtroFactZona" onchange="aplicarFiltrosFacturas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-medium bg-white focus:border-cyblue focus:outline-none">
+              <option value="TODAS">-- TODAS --</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Sucursal</label>
+            <select id="filtroFactSucursal" onchange="aplicarFiltrosFacturas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-medium bg-white focus:border-cyblue focus:outline-none">
+              <option value="TODAS">-- TODAS --</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Pago</label>
+            <select id="filtroFactPago" onchange="aplicarFiltrosFacturas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-medium bg-white focus:border-cyblue focus:outline-none">
+              <option value="TODOS">-- TODOS --</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Estatus Entrega</label>
+            <select id="filtroFactEstatus" onchange="aplicarFiltrosFacturas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-medium bg-white focus:border-cyblue focus:outline-none">
+              <option value="TODOS">-- TODOS --</option>
+            </select>
+          </div>
+          <div>
+            <label class="font-bold text-slate-600 block mb-1">Evidencia</label>
+            <select id="filtroFactEvidencia" onchange="aplicarFiltrosFacturas()" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 font-medium bg-white focus:border-cyblue focus:outline-none">
+              <option value="TODAS">-- TODAS --</option>
+              <option value="CON_FOTO">📷 Con Foto</option>
+              <option value="SIN_FOTO">Sin Foto</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs pt-0.5">
+          <div>
+            <input type="text" id="filtroFactNum" onkeyup="aplicarFiltrosFacturas()" placeholder="🔎 Buscar por número de factura o folio de ruta..." class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 focus:border-cyblue focus:outline-none">
+          </div>
+          <div>
+            <input type="text" id="filtroFactCliente" onkeyup="aplicarFiltrosFacturas()" placeholder="🔎 Buscar por cliente, razón social, sucursal o comentario..." class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5 focus:border-cyblue focus:outline-none">
+          </div>
+        </div>
+      </div>
+
+      <!-- TABLA FACTURAS -->
+      <div class="bg-white p-3.5 rounded-xl shadow-sm border border-slate-200">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-2.5">
+          <h2 class="text-xs font-bold uppercase text-slate-700">Listado General de Facturas Registradas (<span id="contadorResultadosFacturas">0</span>)</h2>
+          <div class="flex items-center gap-2 text-xs">
+            <label for="ordenFechaFacturas" class="text-[11px] font-bold text-slate-500">📅 Orden:</label>
+            <select id="ordenFechaFacturas" onchange="aplicarFiltrosFacturas()" class="border border-slate-300 rounded-lg px-2.5 py-1 text-[11px] font-bold text-slate-700 bg-slate-50 hover:bg-white focus:border-cyblue focus:outline-none cursor-pointer">
+              <option value="desc" selected>⬇️ Más nuevo a más viejo</option>
+              <option value="asc">⬆️ Más viejo a más nuevo</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-[580px] border border-slate-200 rounded-lg">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-700 uppercase font-bold sticky top-0 border-b z-10 text-[11px]">
+              <tr>
+                <th class="p-2.5">Ruta / Fecha</th>
+                <th class="p-2.5">Unidad / Chofer</th>
+                <th class="p-2.5">Factura / Pago</th>
+                <th class="p-2.5">Cliente / Destino</th>
+                <th class="p-2.5 text-right">Carga</th>
+                <th class="p-2.5 text-right">Importe</th>
+                <th class="p-2.5 min-w-[170px]">Estatus y Notas</th>
+                <th class="p-2.5 text-center whitespace-nowrap">Hora Entrega</th>
+                <th class="p-2.5 text-center">Evidencia</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyFacturasGeneral" class="divide-y divide-slate-200">
+              <tr><td colspan="9" class="p-6 text-center text-slate-400">Cargando facturas...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- MODAL DE DETALLE DE RUTA -->
+  <div id="modalDetalle" onclick="if(event.target === this) cerrarModal()" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-2 sm:p-4 z-50">
+    <div class="bg-white w-full max-w-6xl rounded-xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="bg-cyblue text-white px-4 py-3 flex justify-between items-start sm:items-center gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 id="modalTituloFolio" class="text-base font-bold">Detalle de Ruta</h3>
+            <span id="modalBadgeAuditor" class="bg-white/20 border border-white/30 text-white px-2.5 py-0.5 rounded-full text-[11px] font-bold">
+              📋 Auditor de Carga: -
+            </span>
+            <span id="modalBadgeCierre" class="hidden bg-emerald-500/90 text-white px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
+          </div>
+          <p id="modalSubtitulo" class="text-xs text-blue-100 mt-0.5">Cargando...</p>
+        </div>
+        <button onclick="cerrarModal()" class="bg-white/20 hover:bg-white/30 text-white font-bold px-3 py-1.5 rounded-lg text-xs transition shrink-0">✕ Cerrar</button>
+      </div>
+
+      <!-- TARJETAS RESUMEN MODAL -->
+      <div class="bg-slate-50 p-3 border-b grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
+        <div class="bg-white p-2.5 rounded-lg border border-slate-200 shadow-sm">
+          <span class="text-slate-500 block font-bold uppercase text-[10px]">Auxiliar de Ruta</span>
+          <span id="modalAuxiliar" class="font-black text-slate-800 text-sm truncate block">-</span>
+        </div>
+        <div class="bg-white p-2.5 rounded-lg border border-slate-200 shadow-sm">
+          <span class="text-slate-500 block font-bold uppercase text-[10px]">Puntos de Entrega</span>
+          <span id="modalPuntosEntrega" class="font-black text-cyblue text-sm">0 destinos</span>
+        </div>
+        <div class="bg-white p-2.5 rounded-lg border border-slate-200 shadow-sm">
+          <span class="text-slate-500 block font-bold uppercase text-[10px]">Avance App Choferes</span>
+          <div id="modalAvanceResumen" class="font-black text-emerald-600 text-sm">0 / 0 (0%)</div>
+          <div class="w-full bg-slate-200 rounded-full h-1.5 mt-1 overflow-hidden">
+            <div id="modalAvanceBar" class="bg-emerald-500 h-1.5 rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="bg-white p-2.5 rounded-lg border border-slate-200 shadow-sm">
+          <span class="text-slate-500 block font-bold uppercase text-[10px]">Peso / Bultos</span>
+          <span id="modalKilosTotal" class="font-black text-slate-800 text-sm">0.00 kg</span>
+        </div>
+        <div class="bg-cyred text-white p-2.5 rounded-lg shadow-sm col-span-2 sm:col-span-1">
+          <span class="text-red-100 block font-bold uppercase text-[10px]">Total de Ruta ($)</span>
+          <span id="modalTotalImporteHeader" class="font-black text-sm">$0.00</span>
+        </div>
+      </div>
+
+      <!-- FILTRO RÁPIDO DENTRO DEL MODAL -->
+      <div class="px-4 pt-3 pb-1 flex flex-wrap items-center justify-between gap-2">
+        <h4 class="text-xs font-bold uppercase text-slate-600">📦 Facturas Asociadas a esta Ruta</h4>
+        <div id="modalFiltrosRapidos" class="flex flex-wrap gap-1.5 text-[11px]"></div>
+      </div>
+
+      <!-- TABLA MODAL -->
+      <div class="p-3 sm:p-4 pt-2 overflow-y-auto flex-1">
+        <div class="border border-slate-200 rounded-lg overflow-x-auto">
+          <table class="w-full text-xs text-left">
+            <thead class="bg-slate-100 text-slate-700 uppercase font-bold text-[11px] sticky top-0">
+              <tr>
+                <th class="p-2 text-center w-8">#</th>
+                <th class="p-2">Factura / Pago</th>
+                <th class="p-2">Cliente / Sucursal</th>
+                <th class="p-2 text-right">Carga / Importe</th>
+                <th class="p-2 min-w-[175px]">Estatus y Comentario</th>
+                <th class="p-2 text-center whitespace-nowrap">Hora Entrega</th>
+                <th class="p-2 text-center">Evidencia</th>
+              </tr>
+            </thead>
+            <tbody id="tbodyModalDetalle" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="bg-slate-100 px-4 py-2.5 border-t flex justify-between items-center text-xs">
+        <span class="text-slate-500">Datos combinados: Historico de Rutas + DB_webapp_choferes</span>
+        <button onclick="cerrarModal()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-4 py-1.5 rounded-lg transition">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL VISOR DE EVIDENCIA (LIGHTBOX) -->
+  <div id="modalEvidencia" onclick="if(event.target === this) cerrarModalEvidencia()" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-3 z-[60]">
+    <div class="bg-white w-full max-w-3xl rounded-xl shadow-2xl border border-slate-300 overflow-hidden flex flex-col max-h-[92vh]">
+      <div class="bg-slate-900 text-white px-4 py-3 flex justify-between items-center gap-3">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h3 id="evTitulo" class="text-sm font-bold">Evidencia de Entrega</h3>
+            <span id="evEstatusBadge" class="px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
+          </div>
+          <p id="evSubtitulo" class="text-[11px] text-slate-300 truncate mt-0.5"></p>
+        </div>
+        <button onclick="cerrarModalEvidencia()" class="bg-white/15 hover:bg-white/25 text-white font-bold px-3 py-1 rounded-lg text-xs transition shrink-0">✕</button>
+      </div>
+
+      <!-- CONTENEDOR IMAGEN -->
+      <div class="bg-slate-950 flex-1 min-h-[280px] max-h-[58vh] flex items-center justify-center relative overflow-auto p-3">
+        <div id="evCargando" class="text-slate-300 text-xs font-medium flex items-center gap-2">
+          <span class="animate-spin">⏳</span> Cargando fotografía desde Google Drive...
+        </div>
+        <img id="evImagen" src="" alt="Evidencia de entrega"
+             onclick="toggleZoomEvidencia()"
+             class="hidden max-h-[54vh] max-w-full object-contain rounded shadow-lg cursor-zoom-in transition-transform duration-200">
+        <div id="evError" class="hidden text-center text-slate-300 p-6 max-w-md space-y-2">
+          <div class="text-3xl">🖼️</div>
+          <p class="text-xs font-semibold text-white">No se pudo cargar la vista previa directa.</p>
+          <p class="text-[11px] text-slate-400">Esto ocurre si la carpeta de Google Drive tiene permisos restringidos o el enlace no es una imagen directa. Puedes abrirla directamente abajo.</p>
+        </div>
+      </div>
+
+      <!-- METADATOS DE ENTREGA -->
+      <div class="bg-slate-50 p-3.5 border-t border-slate-200 text-xs space-y-2">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="bg-white p-2 rounded border border-slate-200">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Hora Registro</span>
+            <span id="evHora" class="font-bold text-slate-800">-</span>
+          </div>
+          <div class="bg-white p-2 rounded border border-slate-200">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Chofer / Unidad</span>
+            <span id="evChofer" class="font-bold text-slate-800 truncate block">-</span>
+          </div>
+          <div class="bg-white p-2 rounded border border-slate-200">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Pago Registrado</span>
+            <span id="evPago" class="font-bold text-cyblue">-</span>
+          </div>
+          <div class="bg-white p-2 rounded border border-slate-200">
+            <span class="text-[10px] font-bold uppercase text-slate-400 block">Importe</span>
+            <span id="evImporte" class="font-mono font-bold text-slate-900">-</span>
+          </div>
+        </div>
+
+        <div id="evComentarioBox" class="hidden bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-amber-900">
+          <span class="font-bold text-[10px] uppercase text-amber-700 block">Comentario del Chofer:</span>
+          <span id="evComentario" class="text-xs"></span>
+        </div>
+
+        <div class="flex flex-wrap justify-between items-center gap-2 pt-1">
+          <span class="text-[10px] text-slate-400">Tip: Haz clic sobre la foto para acercar/alejar</span>
+          <div class="flex items-center gap-2">
+            <a id="evLinkOriginal" href="#" target="_blank" rel="noopener noreferrer"
+               class="bg-cyblue hover:bg-cyblueDark text-white font-bold px-3.5 py-1.5 rounded-lg transition inline-flex items-center gap-1.5">
+              <span>Abrir en Google Drive</span>
+              <span>↗</span>
+            </a>
+            <button onclick="cerrarModalEvidencia()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-3.5 py-1.5 rounded-lg transition">
+              Cerrar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbxhI3wvIXqOpJoce4I4vIxefU7OuIexzwJSXXWU5FZIOZaTLIBD1t_Kps_xwSh4tOfn/exec";
+
+    let globalRutas = [];
+    let globalDetalles = [];
+    let globalEntregas = [];
+    let mapaDetallesPorId = new Map();
+    let mapaCierresCedis = new Map();
+    let totalVinculadas = 0;
+
+    let modalRutaActualFolio = null;
+    let modalFiltroEstatusActual = 'TODOS';
+    let zoomActivo = false;
+
+    window.onload = function() {
+      cargarDatos();
+    };
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        const modalEv = document.getElementById('modalEvidencia');
+        if (!modalEv.classList.contains('hidden')) {
+          cerrarModalEvidencia();
+          return;
+        }
+        const modalDet = document.getElementById('modalDetalle');
+        if (!modalDet.classList.contains('hidden')) {
+          cerrarModal();
+        }
+      }
+    });
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    function normalizarTexto(str) {
+      return String(str || '').trim().toUpperCase();
+    }
+
+    function limpiarClave(str) {
+      return String(str || '').trim().toUpperCase().replace(/\s+/g, '');
+    }
+
+    function limpiarFacturaFlexible(str) {
+      return limpiarClave(str).replace(/^0+(?=\d)/, '');
+    }
+
+    function esUrlValida(str) {
+      return /^https?:\/\//i.test(String(str || '').trim());
+    }
+
+    function obtenerNumeroFecha(fechaIso, fechaFmt) {
+      const s1 = String(fechaIso || '').trim();
+      const mIso = s1.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (mIso) {
+        return Number(`${mIso[1]}${mIso[2].padStart(2, '0')}${mIso[3].padStart(2, '0')}`);
+      }
+      const s2 = String(fechaFmt || s1).trim();
+      const mLatam = s2.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (mLatam) {
+        return Number(`${mLatam[3]}${mLatam[2].padStart(2, '0')}${mLatam[1].padStart(2, '0')}`);
+      }
+      return 0;
+    }
+
+    function ordenarListaPorFecha(lista, direccion, esFactura) {
+      const factor = direccion === 'asc' ? 1 : -1;
+      return [...lista].sort((a, b) => {
+        const fa = obtenerNumeroFecha(a.fecha, a.fechaFormateada);
+        const fb = obtenerNumeroFecha(b.fecha, b.fechaFormateada);
+        if (fa !== fb) return (fa - fb) * factor;
+
+        const folioA = String(a.folio || '');
+        const folioB = String(b.folio || '');
+        const cmpFolio = folioA.localeCompare(folioB, 'es', { numeric: true, sensitivity: 'base' });
+        if (cmpFolio !== 0) return cmpFolio * factor;
+
+        if (esFactura) {
+          const ordA = Number(a.orden || 0);
+          const ordB = Number(b.orden || 0);
+          if (ordA !== ordB) return ordA - ordB;
+          return String(a.factura || '').localeCompare(String(b.factura || ''), 'es', { numeric: true });
+        }
+        return 0;
+      });
+    }
+
+    function mostrarError(mensaje) {
+      const banner = document.getElementById('bannerAlerta');
+      const contenido = document.getElementById('bannerAlertaContenido');
+      contenido.innerText = "⚠️ " + mensaje;
+      banner.classList.remove('hidden');
+    }
+
+    function ocultarError() {
+      document.getElementById('bannerAlerta').classList.add('hidden');
+    }
+
+    function toggleSpinner(activo) {
+      document.getElementById('spinnerIcon').classList.toggle('hidden', !activo);
+    }
+
+    function clasificarEstatus(estatusRaw) {
+      const texto = String(estatusRaw || '').trim();
+      const lower = texto.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+      if (!texto || lower === 'pendiente' || lower === 'en ruta') {
+        return {
+          categoria: 'PENDIENTE',
+          label: texto || 'Pendiente',
+          icono: '⏳',
+          clases: 'bg-slate-100 text-slate-600 border-slate-200'
+        };
+      }
+      if (lower.includes('parcial')) {
+        return {
+          categoria: 'PARCIAL',
+          label: texto,
+          icono: '🌓',
+          clases: 'bg-sky-100 text-sky-800 border-sky-200'
+        };
+      }
+      if (lower.includes('entreg') && !lower.includes('no entreg')) {
+        return {
+          categoria: 'ENTREGADO',
+          label: texto,
+          icono: '✅',
+          clases: 'bg-emerald-100 text-emerald-800 border-emerald-200'
+        };
+      }
+      if (lower.includes('cerrad') || lower.includes('reenv') || lower.includes('reprog')) {
+        return {
+          categoria: 'INCIDENCIA',
+          label: texto,
+          icono: '🕒',
+          clases: 'bg-amber-100 text-amber-800 border-amber-200'
+        };
+      }
+      if (lower.includes('devol') || lower.includes('rechaz') || lower.includes('cancel') || lower.includes('no entreg')) {
+        return {
+          categoria: 'INCIDENCIA',
+          label: texto,
+          icono: '❌',
+          clases: 'bg-rose-100 text-rose-800 border-rose-200'
+        };
+      }
+      return {
+        categoria: 'OTRO',
+        label: texto,
+        icono: '📌',
+        clases: 'bg-indigo-100 text-indigo-800 border-indigo-200'
+      };
+    }
+
+    function obtenerUrlPreviewDrive(urlRaw) {
+      const url = String(urlRaw || '').trim();
+      if (!url) return '';
+
+      let fileId = null;
+      const matchFile = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      const matchIdParam = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      const matchD = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
+
+      if (matchFile) fileId = matchFile[1];
+      else if (matchIdParam) fileId = matchIdParam[1];
+      else if (matchD) fileId = matchD[1];
+
+      if (fileId) {
+        return `https://drive.google.com/thumbnail?id=${fileId}&sz=w1200`;
+      }
+      return url;
+    }
+
+    function formatearHoraCompacta(horaStr) {
+      const txt = String(horaStr || '').trim();
+      if (!txt) return { principal: '-', secundaria: '' };
+
+      const partes = txt.split(' ');
+      if (partes.length >= 2) {
+        const hora = partes[1].slice(0, 5);
+        return { principal: hora, secundaria: partes[0] };
+      }
+      return { principal: txt, secundaria: '' };
+    }
+
+    function cruzarDatosConChoferes() {
+      const mapaFolioFactura = new Map();
+      const mapaFolioFacturaFlex = new Map();
+      const mapaSoloFactura = new Map();
+      const mapaSoloFacturaFlex = new Map();
+      mapaCierresCedis.clear();
+
+      globalEntregas.forEach(e => {
+        const fKey = limpiarClave(e.folio || e.Folio_Ruta);
+        const facRaw = String(e.factura || e.Factura || '').trim();
+        const estRaw = String(e.estatus || e.Estatus || '').trim();
+        const horaReg = e.horaRegistro || e.Hora_registro || e.hora_registro || '';
+
+        if (facRaw.toUpperCase() === 'CIERRE CEDIS' || estRaw.toLowerCase() === 'ruta finalizada') {
+          if (fKey) mapaCierresCedis.set(fKey, horaReg || 'Finalizada');
+          return;
+        }
+
+        const facKey = limpiarClave(facRaw);
+        const facFlex = limpiarFacturaFlexible(facRaw);
+        if (!facKey) return;
+
+        const evRaw = String(e.evidencia || e.Evidencia || '').trim();
+        const registro = {
+          estatus: estRaw,
+          horaRegistro: horaReg,
+          tipoPagoChofer: e.tipoPago || e.tipo_pago || '',
+          comentario: e.comentario || e.Comentario || '',
+          evidencia: esUrlValida(evRaw) ? evRaw : '',
+          choferApp: e.chofer || e.Chofer || '',
+          unidadApp: e.unidad || e.Unidad || ''
+        };
+
+        if (fKey) {
+          mapaFolioFactura.set(`${fKey}|${facKey}`, registro);
+          mapaFolioFacturaFlex.set(`${fKey}|${facFlex}`, registro);
+        }
+        mapaSoloFactura.set(facKey, registro);
+        mapaSoloFacturaFlex.set(facFlex, registro);
+      });
+
+      mapaDetallesPorId.clear();
+      totalVinculadas = 0;
+
+      globalDetalles = globalDetalles.map((d, index) => {
+        const fKey = limpiarClave(d.folio);
+        const facKey = limpiarClave(d.factura);
+        const facFlex = limpiarFacturaFlexible(d.factura);
+
+        const entrega =
+          mapaFolioFactura.get(`${fKey}|${facKey}`) ||
+          mapaFolioFacturaFlex.get(`${fKey}|${facFlex}`) ||
+          mapaSoloFactura.get(facKey) ||
+          mapaSoloFacturaFlex.get(facFlex) ||
+          null;
+
+        if (entrega) totalVinculadas++;
+
+        const estatusFinal = (entrega && entrega.estatus) || d.estatus || '';
+        const horaFinal = (entrega && entrega.horaRegistro) || d.horaRegistro || d.Hora_registro || '';
+        const pagoChoferFinal = (entrega && entrega.tipoPagoChofer) || d.tipoPagoChofer || d.tipo_pago || '';
+        const comentarioFinal = (entrega && entrega.comentario) || d.comentario || '';
+        const evCand = (entrega && entrega.evidencia) || d.evidencia || '';
+        const evidenciaFinal = esUrlValida(evCand) ? evCand : '';
+
+        const infoEst = clasificarEstatus(estatusFinal);
+
+        const enriquecido = {
+          ...d,
+          _uid: `det_${index}`,
+          kilos: Number(d.kilos || 0),
+          bultos: Number(d.bultos || 0),
+          importe: Number(d.importe || 0),
+          estatusEntrega: infoEst.label,
+          estatusCategoria: infoEst.categoria,
+          estatusMeta: infoEst,
+          horaEntrega: horaFinal,
+          tipoPagoChofer: pagoChoferFinal,
+          comentarioChofer: comentarioFinal,
+          evidenciaUrl: evidenciaFinal
+        };
+
+        mapaDetallesPorId.set(enriquecido._uid, enriquecido);
+        return enriquecido;
+      });
+
+      const detallesPorFolio = new Map();
+      globalDetalles.forEach(d => {
+        if (!detallesPorFolio.has(d.folio)) detallesPorFolio.set(d.folio, []);
+        detallesPorFolio.get(d.folio).push(d);
+      });
+
+      globalRutas = globalRutas.map(r => {
+        const dets = detallesPorFolio.get(r.folio) || [];
+        const total = dets.length || Number(r.facturasCount || 0);
+        let entregadas = 0, incidencias = 0, pendientes = 0, conEvidencia = 0;
+        let ultimaHora = '';
+
+        dets.forEach(d => {
+          if (d.estatusCategoria === 'ENTREGADO' || d.estatusCategoria === 'PARCIAL') entregadas++;
+          else if (d.estatusCategoria === 'INCIDENCIA') incidencias++;
+          else pendientes++;
+
+          if (d.evidenciaUrl) conEvidencia++;
+          if (d.horaEntrega) ultimaHora = d.horaEntrega;
+        });
+
+        const cierreCedis = mapaCierresCedis.get(limpiarClave(r.folio)) || '';
+        if (cierreCedis && cierreCedis !== 'Finalizada') {
+          ultimaHora = cierreCedis;
+        }
+
+        const gestionadas = entregadas + incidencias;
+        const pctAvance = total > 0 ? Math.round((gestionadas / total) * 100) : 0;
+
+        let estadoRuta = 'SIN_REGISTRO';
+        if (gestionadas === 0) estadoRuta = 'SIN_REGISTRO';
+        else if (incidencias > 0 && pendientes === 0) estadoRuta = 'CON_INCIDENCIA';
+        else if (gestionadas >= total && incidencias === 0) estadoRuta = 'COMPLETADA';
+        else estadoRuta = 'EN_PROGRESO';
+
+        return {
+          ...r,
+          kilos: Number(r.kilos || 0),
+          bultos: Number(r.bultos || 0),
+          importeTotal: Number(r.importeTotal || 0),
+          facturasCount: Number(r.facturasCount || dets.length),
+          clientesCount: Number(r.clientesCount || 0),
+          cierreCedis: cierreCedis,
+          statsEntrega: {
+            total,
+            entregadas,
+            incidencias,
+            pendientes,
+            gestionadas,
+            conEvidencia,
+            pctAvance,
+            ultimaHora,
+            estadoRuta
+          }
+        };
+      });
+    }
+
+    function cargarDatos() {
+      ocultarError();
+      toggleSpinner(true);
+      const label = document.getElementById('labelStatus');
+      label.innerText = "Cargando datos...";
+
+      fetch(API_URL, {
+        method: 'GET',
+        headers: { 'Accept': 'application/json' }
+      })
+      .then(res => {
+        if (!res.ok) throw new Error("HTTP " + res.status + " al conectar con Google Sheets.");
+        return res.json();
+      })
+      .then(data => {
+        if (data.error) {
+          mostrarError(data.mensaje || "Error devuelto por Apps Script.");
+          label.innerText = "Error";
+          return;
+        }
+
+        globalRutas = Array.isArray(data.rutas) ? data.rutas : [];
+        globalDetalles = Array.isArray(data.detalles) ? data.detalles : [];
+        globalEntregas = Array.isArray(data.entregas) ? data.entregas : [];
+
+        cruzarDatosConChoferes();
+
+        if (!data.entregas) {
+          mostrarError("Apps Script aún no está enviando 'entregas'. Recuerda publicar una NUEVA VERSIÓN en Gestionar implementaciones.");
+        } else if (data.metaChoferes && !data.metaChoferes.hojaEncontrada) {
+          mostrarError("No se encontró la pestaña 'DB_webapp_choferes' dentro del Google Sheet conectado.");
+        } else if (globalRutas.length === 0) {
+          mostrarError("La hoja de cálculo respondió correctamente, pero no hay rutas registradas.");
+        }
+
+        poblarSelectsRutas();
+        poblarSelectsFacturas();
+
+        aplicarFiltrosRutas();
+        aplicarFiltrosFacturas();
+
+        label.innerText = `Sincronizado (${globalRutas.length} rutas | ${globalEntregas.length} reg. choferes | ${totalVinculadas} vinculadas)`;
+      })
+      .catch(err => {
+        mostrarError("No se pudo obtener la información: " + err.message + ". Verifica que la implementación en Apps Script tenga acceso en 'Cualquiera'.");
+        label.innerText = "Sin conexión";
+      })
+      .finally(() => {
+        toggleSpinner(false);
+      });
+    }
+
+    function cambiarPestana(pestana) {
+      const btnRutas = document.getElementById('btnTabRutas');
+      const btnFacturas = document.getElementById('btnTabFacturas');
+      const secRutas = document.getElementById('seccionRutas');
+      const secFacturas = document.getElementById('seccionFacturas');
+
+      if (pestana === 'rutas') {
+        btnRutas.className = "px-5 py-2.5 font-bold text-xs rounded-t-lg transition bg-cyblue text-white shadow-sm flex items-center gap-2";
+        btnFacturas.className = "px-5 py-2.5 font-bold text-xs rounded-t-lg transition bg-white text-slate-600 hover:bg-slate-200 border border-slate-300 border-b-0 flex items-center gap-2";
+        secRutas.classList.remove('hidden');
+        secFacturas.classList.add('hidden');
+      } else {
+        btnFacturas.className = "px-5 py-2.5 font-bold text-xs rounded-t-lg transition bg-cyblue text-white shadow-sm flex items-center gap-2";
+        btnRutas.className = "px-5 py-2.5 font-bold text-xs rounded-t-lg transition bg-white text-slate-600 hover:bg-slate-200 border border-slate-300 border-b-0 flex items-center gap-2";
+        secFacturas.classList.remove('hidden');
+        secRutas.classList.add('hidden');
+      }
+    }
+
+    function setFechaRango(vista, tipo) {
+      const hoy = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const formatIso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+      let fDesde = '', fHasta = '';
+
+      if (tipo === 'hoy') {
+        fDesde = formatIso(hoy);
+        fHasta = formatIso(hoy);
+      } else if (tipo === 'semana') {
+        const diaSemana = hoy.getDay();
+        const difLunes = hoy.getDate() - (diaSemana === 0 ? 6 : diaSemana - 1);
+        const lunes = new Date(hoy);
+        lunes.setDate(difLunes);
+        fDesde = formatIso(lunes);
+        fHasta = formatIso(hoy);
+      } else if (tipo === 'mes') {
+        const primerDia = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+        fDesde = formatIso(primerDia);
+        fHasta = formatIso(hoy);
+      }
+
+      if (vista === 'rutas') {
+        document.getElementById('filtroFechaDesde').value = fDesde;
+        document.getElementById('filtroFechaHasta').value = fHasta;
+        aplicarFiltrosRutas();
+      } else {
+        document.getElementById('filtroFactFechaDesde').value = fDesde;
+        document.getElementById('filtroFactFechaHasta').value = fHasta;
+        aplicarFiltrosFacturas();
+      }
+    }
+
+    function poblarSelectsRutas() {
+      const choferes = [...new Set(globalRutas.map(r => r.chofer).filter(Boolean))].sort();
+      document.getElementById('filtroChofer').innerHTML = '<option value="TODOS">-- TODOS --</option>' +
+        choferes.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
+      const unidades = [...new Set(globalRutas.map(r => r.unidad).filter(Boolean))].sort();
+      document.getElementById('filtroUnidad').innerHTML = '<option value="TODAS">-- TODAS --</option>' +
+        unidades.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+
+      const turnos = [...new Set(globalRutas.map(r => r.turno).filter(Boolean))].sort();
+      document.getElementById('filtroTurno').innerHTML = '<option value="TODOS">-- TODOS --</option>' +
+        turnos.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+    }
+
+    function poblarSelectsFacturas() {
+      const choferes = [...new Set(globalDetalles.map(d => d.chofer).filter(Boolean))].sort();
+      document.getElementById('filtroFactChofer').innerHTML = '<option value="TODOS">-- TODOS --</option>' +
+        choferes.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
+      const unidades = [...new Set(globalDetalles.map(d => d.unidad).filter(Boolean))].sort();
+      document.getElementById('filtroFactUnidad').innerHTML = '<option value="TODAS">-- TODAS --</option>' +
+        unidades.map(u => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join('');
+
+      const zonas = [...new Set(globalDetalles.map(d => d.zona).filter(Boolean))].sort();
+      document.getElementById('filtroFactZona').innerHTML = '<option value="TODAS">-- TODAS --</option>' +
+        zonas.map(z => `<option value="${escapeHtml(z)}">${escapeHtml(z)}</option>`).join('');
+
+      const sucursales = [...new Set(globalDetalles.map(d => d.sucursal).filter(Boolean))].sort();
+      document.getElementById('filtroFactSucursal').innerHTML = '<option value="TODAS">-- TODAS --</option>' +
+        sucursales.map(s => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+
+      const pagos = [...new Set(globalDetalles.map(d => d.pago).filter(Boolean))].sort();
+      document.getElementById('filtroFactPago').innerHTML = '<option value="TODOS">-- TODOS --</option>' +
+        pagos.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+
+      const estatusUnicos = [...new Set(globalDetalles.map(d => d.estatusEntrega).filter(Boolean))].sort();
+      document.getElementById('filtroFactEstatus').innerHTML = '<option value="TODOS">-- TODOS --</option>' +
+        estatusUnicos.map(e => `<option value="${escapeHtml(e)}">${escapeHtml(e)}</option>`).join('');
+    }
+
+    // ==================== FILTROS Y RENDER DE RUTAS ====================
+    function aplicarFiltrosRutas() {
+      const fDesde = document.getElementById('filtroFechaDesde').value;
+      const fHasta = document.getElementById('filtroFechaHasta').value;
+      const choferSel = document.getElementById('filtroChofer').value;
+      const unidadSel = document.getElementById('filtroUnidad').value;
+      const turnoSel = document.getElementById('filtroTurno').value;
+      const avanceSel = document.getElementById('filtroAvanceRuta').value;
+      const queryTexto = document.getElementById('filtroCliente').value.toLowerCase().trim();
+      const ordenDir = document.getElementById('ordenFechaRutas').value || 'desc';
+
+      const tieneFiltros = fDesde || fHasta || choferSel !== 'TODOS' || unidadSel !== 'TODAS' ||
+                           turnoSel !== 'TODOS' || avanceSel !== 'TODOS' || queryTexto;
+      document.getElementById('badgeFiltrosRutas').classList.toggle('hidden', !tieneFiltros);
+
+      const rutasFiltradas = globalRutas.filter(r => {
+        if (fDesde && r.fecha && r.fecha < fDesde) return false;
+        if (fHasta && r.fecha && r.fecha > fHasta) return false;
+        if (choferSel !== 'TODOS' && r.chofer !== choferSel) return false;
+        if (unidadSel !== 'TODAS' && r.unidad !== unidadSel) return false;
+        if (turnoSel !== 'TODOS' && r.turno !== turnoSel) return false;
+
+        if (avanceSel !== 'TODOS') {
+          if (avanceSel === 'CON_INCIDENCIA' && r.statsEntrega.incidencias === 0) return false;
+          else if (avanceSel !== 'CON_INCIDENCIA' && r.statsEntrega.estadoRuta !== avanceSel) return false;
+        }
+
+        if (queryTexto) {
+          const matchDirecto = String(r.folio || '').toLowerCase().includes(queryTexto);
+          if (matchDirecto) return true;
+
+          const detallesDeRuta = globalDetalles.filter(d => d.folio === r.folio);
+          const matchCliente = detallesDeRuta.some(d =>
+            String(d.razonSocial || '').toLowerCase().includes(queryTexto) ||
+            String(d.sucursal || '').toLowerCase().includes(queryTexto) ||
+            String(d.factura || '').toLowerCase().includes(queryTexto)
+          );
+          if (!matchCliente) return false;
+        }
+
+        return true;
+      });
+
+      renderDashboardRutas(ordenarListaPorFecha(rutasFiltradas, ordenDir, false));
+    }
+
+    function limpiarFiltrosRutas() {
+      document.getElementById('filtroFechaDesde').value = '';
+      document.getElementById('filtroFechaHasta').value = '';
+      document.getElementById('filtroChofer').value = 'TODOS';
+      document.getElementById('filtroUnidad').value = 'TODAS';
+      document.getElementById('filtroTurno').value = 'TODOS';
+      document.getElementById('filtroAvanceRuta').value = 'TODOS';
+      document.getElementById('filtroCliente').value = '';
+      aplicarFiltrosRutas();
+    }
+
+    function renderDashboardRutas(rutas) {
+      document.getElementById('contadorResultadosRutas').innerText = rutas.length;
+
+      let totalFacturas = 0, totalKilos = 0, totalBultos = 0, totalImporte = 0;
+      let sumEntregadas = 0, sumTotalGestionable = 0;
+      const clientesSet = new Set();
+
+      rutas.forEach(r => {
+        totalFacturas += r.facturasCount;
+        totalKilos += r.kilos;
+        totalBultos += r.bultos;
+        totalImporte += r.importeTotal;
+        sumEntregadas += r.statsEntrega.entregadas;
+        sumTotalGestionable += r.statsEntrega.total;
+        globalDetalles.filter(d => d.folio === r.folio).forEach(d => clientesSet.add(d.razonSocial));
+      });
+
+      const pctGlobal = sumTotalGestionable > 0 ? Math.round((sumEntregadas / sumTotalGestionable) * 100) : 0;
+
+      document.getElementById('kpiViajes').innerText = rutas.length;
+      document.getElementById('kpiFacturas').innerText = totalFacturas;
+      document.getElementById('kpiAvanceGlobal').innerText = `${pctGlobal}%`;
+      document.getElementById('kpiAvanceSub').innerText = `${sumEntregadas} / ${sumTotalGestionable} ent.`;
+      document.getElementById('kpiClientes').innerText = clientesSet.size;
+      document.getElementById('kpiKilos').innerText = totalKilos.toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' kg';
+      document.getElementById('kpiBultos').innerText = totalBultos;
+      document.getElementById('kpiImporte').innerText = '$' + totalImporte.toLocaleString('es-MX', {minimumFractionDigits: 2});
+
+      const tbody = document.getElementById('tbodyRutasVisor');
+      if (rutas.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="8" class="p-6 text-center text-slate-400 font-medium">No se encontraron rutas con los filtros seleccionados.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = rutas.map(r => {
+        const st = r.statsEntrega;
+        const pctEnt = st.total > 0 ? Math.round((st.entregadas / st.total) * 100) : 0;
+        const pctInc = st.total > 0 ? Math.round((st.incidencias / st.total) * 100) : 0;
+        const auxClean = (!r.auxiliar || r.auxiliar === 'NA' || r.auxiliar === 'N/A') ? '' : r.auxiliar;
+        const horaComp = formatearHoraCompacta(st.ultimaHora);
+
+        return `
+        <tr class="hover:bg-blue-50/40 transition">
+          <td class="p-2.5">
+            <div class="font-black text-cyred text-xs">${escapeHtml(r.folio)}</div>
+            <div class="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+              <span>${escapeHtml(r.fechaFormateada)}</span>
+              <span class="bg-slate-100 border border-slate-200 text-slate-700 px-1.5 py-0 rounded text-[10px] font-semibold">${escapeHtml(r.turno || '-')}</span>
+            </div>
+          </td>
+          <td class="p-2.5">
+            <div class="flex items-center gap-1.5">
+              <span class="bg-blue-50 text-cyblue border border-blue-200 font-bold px-1.5 py-0.5 rounded text-[10px]">${escapeHtml(r.unidad)}</span>
+              <span class="font-semibold text-slate-800">${escapeHtml(r.chofer)}</span>
+            </div>
+            ${auxClean ? `<div class="text-[11px] text-slate-400 mt-0.5">Aux: ${escapeHtml(auxClean)}</div>` : ''}
+          </td>
+          <td class="p-2.5 text-center">
+            <div class="font-bold text-slate-800">${r.facturasCount} <span class="text-[10px] font-normal text-slate-400">fact.</span></div>
+            <div class="text-[11px] text-slate-500">${r.clientesCount} <span class="text-[10px] text-slate-400">cli.</span></div>
+          </td>
+          <td class="p-2.5 text-right whitespace-nowrap">
+            <div class="font-semibold text-slate-800">${r.kilos.toLocaleString('es-MX', {minimumFractionDigits: 1, maximumFractionDigits: 1})} kg</div>
+            <div class="text-[11px] text-slate-500">${r.bultos} bultos</div>
+          </td>
+          <td class="p-2.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+            $${r.importeTotal.toLocaleString('es-MX', {minimumFractionDigits: 2})}
+          </td>
+          <td class="p-2.5">
+            <div class="flex items-center justify-between text-[10px] font-bold mb-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-emerald-700">✅ ${st.entregadas}</span>
+                ${st.incidencias > 0 ? `<span class="text-rose-600">⚠️ ${st.incidencias}</span>` : ''}
+                ${st.pendientes > 0 ? `<span class="text-slate-400">⏳ ${st.pendientes}</span>` : ''}
+              </div>
+              <span class="text-slate-600">${st.pctAvance}%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden flex">
+              <div class="bg-emerald-500 h-full" style="width: ${pctEnt}%"></div>
+              <div class="bg-amber-500 h-full" style="width: ${pctInc}%"></div>
+            </div>
+            <div class="flex items-center gap-2 mt-1">
+              ${st.conEvidencia > 0 ? `<span class="text-[10px] text-cyblue font-medium">📷 ${st.conEvidencia} foto(s)</span>` : ''}
+              ${r.cierreCedis ? `<span class="text-[10px] text-emerald-700 font-bold">🏁 CEDIS</span>` : ''}
+            </div>
+          </td>
+          <td class="p-2.5 text-center whitespace-nowrap">
+            ${st.ultimaHora ? `
+              <div class="font-bold text-slate-700">${escapeHtml(horaComp.principal)}</div>
+              <div class="text-[10px] text-slate-400">${escapeHtml(horaComp.secundaria)}</div>
+            ` : `<span class="text-slate-300 text-[11px]">Sin reg.</span>`}
+          </td>
+          <td class="p-2.5 text-center">
+            <button onclick="verDetalleRuta('${escapeHtml(r.folio)}')" class="bg-cyblue hover:bg-cyblueDark text-white px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition shadow-sm whitespace-nowrap">
+              👁️ Detalle
+            </button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    // ==================== FILTROS Y RENDER DE FACTURAS ====================
+    function aplicarFiltrosFacturas() {
+      const fDesde = document.getElementById('filtroFactFechaDesde').value;
+      const fHasta = document.getElementById('filtroFactFechaHasta').value;
+      const choferSel = document.getElementById('filtroFactChofer').value;
+      const unidadSel = document.getElementById('filtroFactUnidad').value;
+      const zonaSel = document.getElementById('filtroFactZona').value;
+      const sucursalSel = document.getElementById('filtroFactSucursal').value;
+      const pagoSel = document.getElementById('filtroFactPago').value;
+      const estatusSel = document.getElementById('filtroFactEstatus').value;
+      const evidenciaSel = document.getElementById('filtroFactEvidencia').value;
+      const numQuery = document.getElementById('filtroFactNum').value.toLowerCase().trim();
+      const cliQuery = document.getElementById('filtroFactCliente').value.toLowerCase().trim();
+      const ordenDir = document.getElementById('ordenFechaFacturas').value || 'desc';
+
+      const tieneFiltros = fDesde || fHasta || choferSel !== 'TODOS' || unidadSel !== 'TODAS' ||
+                           zonaSel !== 'TODAS' || sucursalSel !== 'TODAS' || pagoSel !== 'TODOS' ||
+                           estatusSel !== 'TODOS' || evidenciaSel !== 'TODAS' || numQuery || cliQuery;
+      document.getElementById('badgeFiltrosFacturas').classList.toggle('hidden', !tieneFiltros);
+
+      const detallesFiltrados = globalDetalles.filter(d => {
+        if (fDesde && d.fecha && d.fecha < fDesde) return false;
+        if (fHasta && d.fecha && d.fecha > fHasta) return false;
+        if (choferSel !== 'TODOS' && d.chofer !== choferSel) return false;
+        if (unidadSel !== 'TODAS' && d.unidad !== unidadSel) return false;
+        if (zonaSel !== 'TODAS' && d.zona !== zonaSel) return false;
+        if (sucursalSel !== 'TODAS' && d.sucursal !== sucursalSel) return false;
+        if (pagoSel !== 'TODOS' && d.pago !== pagoSel) return false;
+        if (estatusSel !== 'TODOS' && d.estatusEntrega !== estatusSel) return false;
+        if (evidenciaSel === 'CON_FOTO' && !d.evidenciaUrl) return false;
+        if (evidenciaSel === 'SIN_FOTO' && d.evidenciaUrl) return false;
+
+        if (numQuery && !String(d.factura || '').toLowerCase().includes(numQuery) && !String(d.folio || '').toLowerCase().includes(numQuery)) return false;
+        if (cliQuery &&
+            !String(d.razonSocial || '').toLowerCase().includes(cliQuery) &&
+            !String(d.sucursal || '').toLowerCase().includes(cliQuery) &&
+            !String(d.comentarioChofer || '').toLowerCase().includes(cliQuery)) return false;
+
+        return true;
+      });
+
+      renderDashboardFacturas(ordenarListaPorFecha(detallesFiltrados, ordenDir, true));
+    }
+
+    function limpiarFiltrosFacturas() {
+      document.getElementById('filtroFactFechaDesde').value = '';
+      document.getElementById('filtroFactFechaHasta').value = '';
+      document.getElementById('filtroFactChofer').value = 'TODOS';
+      document.getElementById('filtroFactUnidad').value = 'TODAS';
+      document.getElementById('filtroFactZona').value = 'TODAS';
+      document.getElementById('filtroFactSucursal').value = 'TODAS';
+      document.getElementById('filtroFactPago').value = 'TODOS';
+      document.getElementById('filtroFactEstatus').value = 'TODOS';
+      document.getElementById('filtroFactEvidencia').value = 'TODAS';
+      document.getElementById('filtroFactNum').value = '';
+      document.getElementById('filtroFactCliente').value = '';
+      aplicarFiltrosFacturas();
+    }
+
+    function renderBadgeEstatus(d) {
+      const m = d.estatusMeta;
+      return `
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border ${m.clases}">
+          <span>${m.icono}</span>
+          <span>${escapeHtml(m.label)}</span>
+        </span>
+      `;
+    }
+
+    function renderCeldaEvidencia(d) {
+      if (!d.evidenciaUrl) {
+        return `<span class="text-[10px] text-slate-300 font-medium">—</span>`;
+      }
+      return `
+        <button onclick="abrirModalEvidencia('${d._uid}')"
+                class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-1 rounded-lg text-[11px] font-bold transition inline-flex items-center gap-1 shadow-sm whitespace-nowrap">
+          <span>📷</span>
+          <span>Ver</span>
+        </button>
+      `;
+    }
+
+    function renderPagoBadge(d) {
+      const pagoOrig = d.pago || '-';
+      const pagoChofer = d.tipoPagoChofer || '';
+      const cambioPago = pagoChofer && pagoChofer !== 'N/A' && normalizarTexto(pagoChofer) !== normalizarTexto(pagoOrig);
+
+      return `
+        <div class="flex flex-wrap items-center gap-1 mt-0.5">
+          <span class="bg-slate-100 text-slate-600 px-1.5 py-0 rounded text-[10px] font-semibold">${escapeHtml(pagoOrig)}</span>
+          ${cambioPago ? `<span title="Pago reportado por el chofer" class="bg-blue-100 text-cyblue border border-blue-200 px-1.5 py-0 rounded text-[10px] font-bold">App: ${escapeHtml(pagoChofer)}</span>` : ''}
+        </div>
+      `;
+    }
+
+    function renderDashboardFacturas(detalles) {
+      document.getElementById('contadorResultadosFacturas').innerText = detalles.length;
+
+      let totalKilos = 0, totalBultos = 0, totalImporte = 0;
+      let countEnt = 0, countInc = 0, countPend = 0;
+
+      detalles.forEach(d => {
+        totalKilos += d.kilos;
+        totalBultos += d.bultos;
+        totalImporte += d.importe;
+        if (d.estatusCategoria === 'ENTREGADO' || d.estatusCategoria === 'PARCIAL') countEnt++;
+        else if (d.estatusCategoria === 'INCIDENCIA') countInc++;
+        else countPend++;
+      });
+
+      const pctEnt = detalles.length > 0 ? Math.round((countEnt / detalles.length) * 100) : 0;
+
+      document.getElementById('kpiFacturasCount').innerText = detalles.length;
+      document.getElementById('kpiFacturasEntregadas').innerText = countEnt;
+      document.getElementById('kpiFacturasEntregadasPct').innerText = `${pctEnt}% cumplimiento`;
+      document.getElementById('kpiFacturasIncidencias').innerText = `${countInc} inc.`;
+      document.getElementById('kpiFacturasPendientes').innerText = `${countPend} pend.`;
+      document.getElementById('kpiFacturasKilos').innerText = totalKilos.toLocaleString('es-MX', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' kg';
+      document.getElementById('kpiFacturasBultos').innerText = totalBultos;
+      document.getElementById('kpiFacturasImporte').innerText = '$' + totalImporte.toLocaleString('es-MX', {minimumFractionDigits: 2});
+
+      const tbody = document.getElementById('tbodyFacturasGeneral');
+      if (detalles.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="p-6 text-center text-slate-400 font-medium">No se encontraron facturas con los filtros seleccionados.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = detalles.map(d => {
+        const horaComp = formatearHoraCompacta(d.horaEntrega);
+        return `
+        <tr class="hover:bg-blue-50/40 transition align-top">
+          <td class="p-2.5 whitespace-nowrap">
+            <a href="#" onclick="verDetalleRuta('${escapeHtml(d.folio)}'); return false;" class="font-black text-cyred underline hover:text-cyblue">${escapeHtml(d.folio)}</a>
+            <div class="text-[10px] text-slate-500 mt-0.5">${escapeHtml(d.fechaFormateada)} · ${escapeHtml(d.turno || '-')}</div>
+          </td>
+          <td class="p-2.5">
+            <div class="font-bold text-cyblue text-[11px]">${escapeHtml(d.unidad || '-')}</div>
+            <div class="text-[11px] text-slate-700 leading-tight">${escapeHtml(d.chofer || '-')}</div>
+          </td>
+          <td class="p-2.5 whitespace-nowrap">
+            <div class="font-mono font-bold text-slate-900">${escapeHtml(d.factura)}</div>
+            ${renderPagoBadge(d)}
+          </td>
+          <td class="p-2.5 max-w-[260px]">
+            <div class="uppercase font-semibold text-slate-800 leading-tight">${escapeHtml(d.razonSocial)}</div>
+            <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+              <span class="uppercase text-[10px] text-slate-500">${escapeHtml(d.sucursal)}</span>
+              ${d.zona ? `<span class="bg-slate-200 px-1.5 py-0 rounded text-[9px] font-bold text-slate-700 uppercase">${escapeHtml(d.zona)}</span>` : ''}
+            </div>
+          </td>
+          <td class="p-2.5 text-right whitespace-nowrap">
+            <div class="font-medium text-slate-700">${d.kilos.toFixed(1)} kg</div>
+            <div class="text-[10px] text-slate-400">${d.bultos} bultos</div>
+          </td>
+          <td class="p-2.5 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+            $${d.importe.toLocaleString('es-MX', {minimumFractionDigits: 2})}
+          </td>
+          <td class="p-2.5 max-w-[220px]">
+            <div>${renderBadgeEstatus(d)}</div>
+            ${d.comentarioChofer ? `<div class="mt-1 text-[10px] text-slate-600 bg-amber-50/80 border border-amber-200/70 rounded px-1.5 py-0.5 leading-snug" title="${escapeHtml(d.comentarioChofer)}">💬 ${escapeHtml(d.comentarioChofer)}</div>` : ''}
+          </td>
+          <td class="p-2.5 text-center whitespace-nowrap">
+            ${d.horaEntrega ? `
+              <div class="font-bold text-slate-800">${escapeHtml(horaComp.principal)}</div>
+              <div class="text-[10px] text-slate-400">${escapeHtml(horaComp.secundaria)}</div>
+            ` : `<span class="text-slate-300">—</span>`}
+          </td>
+          <td class="p-2.5 text-center">
+            ${renderCeldaEvidencia(d)}
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    // ==================== MODAL DETALLE DE RUTA ====================
+    function verDetalleRuta(folio) {
+      const ruta = globalRutas.find(r => r.folio === folio);
+      const dets = globalDetalles.filter(d => d.folio === folio);
+      if (!ruta) return;
+
+      modalRutaActualFolio = folio;
+      modalFiltroEstatusActual = 'TODOS';
+
+      document.getElementById('modalTituloFolio').innerText = `Ruta / Folio: ${ruta.folio}`;
+
+      const auditorNombre = ruta.auditor || ruta.embarque || 'SIN ASIGNAR';
+      document.getElementById('modalBadgeAuditor').innerText = `📋 Auditor de Carga: ${auditorNombre}`;
+
+      const badgeCierre = document.getElementById('modalBadgeCierre');
+      if (ruta.cierreCedis) {
+        badgeCierre.innerText = `🏁 Llegada CEDIS: ${ruta.cierreCedis}`;
+        badgeCierre.classList.remove('hidden');
+      } else {
+        badgeCierre.classList.add('hidden');
+      }
+
+      document.getElementById('modalSubtitulo').innerText = `Chofer: ${ruta.chofer} | Unidad: ${ruta.unidad} | Fecha: ${ruta.fechaFormateada} | Turno: ${ruta.turno}`;
+
+      const auxiliarTexto = (!ruta.auxiliar || ruta.auxiliar === "NA" || ruta.auxiliar === "N/A" || ruta.auxiliar.trim() === "") ? "Sin Auxiliar" : ruta.auxiliar;
+      document.getElementById('modalAuxiliar').innerText = auxiliarTexto;
+
+      const puntosCalculados = (ruta.puntosCount > 0) ? ruta.puntosCount : new Set(dets.map(d => `${d.razonSocial}-${d.sucursal}`)).size;
+      document.getElementById('modalPuntosEntrega').innerText = `${puntosCalculados} destino(s)`;
+
+      const st = ruta.statsEntrega;
+      document.getElementById('modalAvanceResumen').innerText = `${st.entregadas} / ${st.total} (${st.pctAvance}%)`;
+      document.getElementById('modalAvanceBar').style.width = `${st.pctAvance}%`;
+
+      document.getElementById('modalKilosTotal').innerText = `${ruta.kilos.toLocaleString('es-MX', {minimumFractionDigits: 2})} kg · ${ruta.bultos} bultos`;
+      document.getElementById('modalTotalImporteHeader').innerText = '$' + ruta.importeTotal.toLocaleString('es-MX', {minimumFractionDigits: 2});
+
+      renderFiltrosYTablaModal(dets);
+      document.getElementById('modalDetalle').classList.remove('hidden');
+    }
+
+    function filtrarModalPor(categoria) {
+      modalFiltroEstatusActual = categoria;
+      const dets = globalDetalles.filter(d => d.folio === modalRutaActualFolio);
+      renderFiltrosYTablaModal(dets);
+    }
+
+    function renderFiltrosYTablaModal(dets) {
+      const counts = {
+        TODOS: dets.length,
+        ENTREGADO: dets.filter(d => d.estatusCategoria === 'ENTREGADO' || d.estatusCategoria === 'PARCIAL').length,
+        INCIDENCIA: dets.filter(d => d.estatusCategoria === 'INCIDENCIA').length,
+        PENDIENTE: dets.filter(d => d.estatusCategoria === 'PENDIENTE').length
+      };
+
+      const pills = [
+        { key: 'TODOS', label: `Todas (${counts.TODOS})` },
+        { key: 'ENTREGADO', label: `✅ Entregadas (${counts.ENTREGADO})` },
+        { key: 'INCIDENCIA', label: `⚠️ Incidencias (${counts.INCIDENCIA})` },
+        { key: 'PENDIENTE', label: `⏳ Pendientes (${counts.PENDIENTE})` }
+      ];
+
+      document.getElementById('modalFiltrosRapidos').innerHTML = pills.map(p => {
+        const activo = modalFiltroEstatusActual === p.key;
+        return `<button onclick="filtrarModalPor('${p.key}')" class="px-2.5 py-1 rounded-full font-bold border transition ${activo ? 'bg-cyblue text-white border-cyblue' : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'}">${p.label}</button>`;
+      }).join('');
+
+      const filtrados = dets.filter(d => {
+        if (modalFiltroEstatusActual === 'TODOS') return true;
+        if (modalFiltroEstatusActual === 'ENTREGADO') return d.estatusCategoria === 'ENTREGADO' || d.estatusCategoria === 'PARCIAL';
+        return d.estatusCategoria === modalFiltroEstatusActual;
+      });
+
+      const tbody = document.getElementById('tbodyModalDetalle');
+      if (filtrados.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="p-5 text-center text-slate-400">No hay facturas en esta categoría.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtrados.map((d, i) => {
+        const horaComp = formatearHoraCompacta(d.horaEntrega);
+        return `
+        <tr class="hover:bg-slate-50 transition align-top">
+          <td class="p-2 text-center font-bold text-slate-400">${i + 1}</td>
+          <td class="p-2 whitespace-nowrap">
+            <div class="font-mono font-bold text-cyblue">${escapeHtml(d.factura)}</div>
+            ${renderPagoBadge(d)}
+          </td>
+          <td class="p-2">
+            <div class="uppercase font-semibold text-slate-800 leading-tight">${escapeHtml(d.razonSocial)}</div>
+            <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+              <span class="uppercase text-[10px] text-slate-500">${escapeHtml(d.sucursal)}</span>
+              ${d.zona ? `<span class="bg-slate-200 px-1.5 py-0 rounded text-[9px] font-bold text-slate-700 uppercase">${escapeHtml(d.zona)}</span>` : ''}
+            </div>
+          </td>
+          <td class="p-2 text-right whitespace-nowrap">
+            <div class="font-mono font-bold text-slate-900">$${d.importe.toLocaleString('es-MX', {minimumFractionDigits: 2})}</div>
+            <div class="text-[10px] text-slate-500">${d.kilos.toFixed(1)} kg · ${d.bultos} bultos</div>
+          </td>
+          <td class="p-2 max-w-[230px]">
+            <div>${renderBadgeEstatus(d)}</div>
+            ${d.comentarioChofer ? `<div class="mt-1 text-[10px] text-slate-600 bg-amber-50 border border-amber-200/70 rounded px-1.5 py-0.5 leading-snug">💬 ${escapeHtml(d.comentarioChofer)}</div>` : ''}
+          </td>
+          <td class="p-2 text-center whitespace-nowrap">
+            ${d.horaEntrega ? `
+              <div class="font-bold text-slate-800">${escapeHtml(horaComp.principal)}</div>
+              <div class="text-[10px] text-slate-400">${escapeHtml(horaComp.secundaria)}</div>
+            ` : `<span class="text-slate-300">—</span>`}
+          </td>
+          <td class="p-2 text-center">
+            ${renderCeldaEvidencia(d)}
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function cerrarModal() {
+      document.getElementById('modalDetalle').classList.add('hidden');
+    }
+
+    // ==================== MODAL VISOR DE EVIDENCIA ====================
+    function abrirModalEvidencia(uid) {
+      const d = mapaDetallesPorId.get(uid);
+      if (!d || !d.evidenciaUrl) return;
+
+      zoomActivo = false;
+      const img = document.getElementById('evImagen');
+      const cargando = document.getElementById('evCargando');
+      const errorBox = document.getElementById('evError');
+
+      img.classList.add('hidden');
+      img.classList.remove('scale-150', 'cursor-zoom-out');
+      img.classList.add('cursor-zoom-in');
+      errorBox.classList.add('hidden');
+      cargando.classList.remove('hidden');
+
+      document.getElementById('evTitulo').innerText = `Evidencia · Factura ${d.factura}`;
+      document.getElementById('evSubtitulo').innerText = `${d.folio} · ${d.razonSocial} (${d.sucursal})`;
+
+      const badge = document.getElementById('evEstatusBadge');
+      badge.className = `px-2 py-0.5 rounded-full text-[10px] font-bold border ${d.estatusMeta.clases}`;
+      badge.innerText = `${d.estatusMeta.icono} ${d.estatusMeta.label}`;
+
+      document.getElementById('evHora').innerText = d.horaEntrega || 'Sin hora';
+      document.getElementById('evChofer').innerText = `${d.chofer || '-'} (${d.unidad || '-'})`;
+      document.getElementById('evPago').innerText = (d.tipoPagoChofer && d.tipoPagoChofer !== 'N/A') ? d.tipoPagoChofer : (d.pago || '-');
+      document.getElementById('evImporte').innerText = '$' + d.importe.toLocaleString('es-MX', {minimumFractionDigits: 2});
+
+      const comBox = document.getElementById('evComentarioBox');
+      if (d.comentarioChofer) {
+        document.getElementById('evComentario').innerText = d.comentarioChofer;
+        comBox.classList.remove('hidden');
+      } else {
+        comBox.classList.add('hidden');
+      }
+
+      document.getElementById('evLinkOriginal').href = d.evidenciaUrl;
+
+      const previewUrl = obtenerUrlPreviewDrive(d.evidenciaUrl);
+      img.onload = function() {
+        cargando.classList.add('hidden');
+        img.classList.remove('hidden');
+      };
+      img.onerror = function() {
+        cargando.classList.add('hidden');
+        errorBox.classList.remove('hidden');
+      };
+      img.src = previewUrl;
+
+      document.getElementById('modalEvidencia').classList.remove('hidden');
+    }
+
+    function toggleZoomEvidencia() {
+      const img = document.getElementById('evImagen');
+      zoomActivo = !zoomActivo;
+      if (zoomActivo) {
+        img.classList.add('scale-150', 'cursor-zoom-out');
+        img.classList.remove('cursor-zoom-in');
+      } else {
+        img.classList.remove('scale-150', 'cursor-zoom-out');
+        img.classList.add('cursor-zoom-in');
+      }
+    }
+
+    function cerrarModalEvidencia() {
+      document.getElementById('modalEvidencia').classList.add('hidden');
+      document.getElementById('evImagen').src = '';
+    }
+  </script>
+</body>
+</html>
